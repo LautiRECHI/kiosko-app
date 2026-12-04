@@ -2,18 +2,6 @@ import { useEffect, useState } from "react";
 import api from "../../api/client";
 import Sidebar from "../../components/Sidebar";
 
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-
- [
-  { label: "Dashboard", path: "/admin" },
-  { label: "Productos", path: "/admin/productos" },
-  { label: "Importar", path: "/admin/importar" },
-  { label: "Clientes", path: "/admin/clientes" },
-  { label: "Ventas", path: "/admin/ventas" },
-  { label: "Stock", path: "/admin/stock" },
-  { label: "Configuracion", path: "/admin/config" },
-];
-
 export default function Configuracion() {
   const [iva, setIva] = useState(21);
   const [margen, setMargen] = useState(35);
@@ -24,7 +12,7 @@ export default function Configuracion() {
   const [guardado, setGuardado] = useState(false);
 
   useEffect(() => {
-    api.get(`/config?tenantId=${TENANT_ID}`).then((res) => {
+    api.get(`/config`).then((res) => {
       const d = res.data;
       setIva(d.iva_porcentaje ?? 21);
       setMargen(d.margen_porcentaje ?? 35);
@@ -38,7 +26,6 @@ export default function Configuracion() {
     setGuardando(true);
     try {
       await api.put(`/config`, {
-        tenantId: TENANT_ID,
         iva_porcentaje: iva,
         margen_porcentaje: margen,
         cbu,

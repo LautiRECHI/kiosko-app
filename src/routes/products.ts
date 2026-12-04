@@ -1,9 +1,10 @@
-import { Router } from "express";
-import { getProducts, updateVariante } from "../controllers/products.controller";
+import { Router } from 'express';
+import { requireRol } from '../middleware/roles';
+import { getProducts, updateVariante } from '../controllers/products.controller';
 
 const router = Router();
 
-router.get("/", getProducts);
-router.put("/variante/:id", updateVariante);
+router.get('/', requireRol('admin', 'empleado'), getProducts);
+router.put('/variante/:id', requireRol('admin'), updateVariante);
 
 export default router;

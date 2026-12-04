@@ -25,18 +25,6 @@ interface Venta {
   pagos: Pago[];
 }
 
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-
- [
-  { label: "Dashboard", path: "/admin" },
-  { label: "Productos", path: "/admin/productos" },
-  { label: "Importar", path: "/admin/importar" },
-  { label: "Clientes", path: "/admin/clientes" },
-  { label: "Ventas", path: "/admin/ventas" },
-  { label: "Stock", path: "/admin/stock" },
-  { label: "Configuracion", path: "/admin/config" },
-];
-
 const metodoPagoLabel: Record<string, string> = {
   efectivo: "Efectivo",
   mercadopago_qr: "MP — QR",
@@ -51,7 +39,7 @@ export default function Ventas() {
   const [ventaAbierta, setVentaAbierta] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get(`/sales?tenantId=${TENANT_ID}`)
+    api.get(`/sales`)
       .then((res) => setVentas(res.data))
       .catch(() => setVentas([]))
       .finally(() => setCargando(false));

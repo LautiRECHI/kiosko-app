@@ -1,21 +1,28 @@
 import { Navigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 
+type Rol = "superadmin" | "admin" | "empleado";
+
 interface Props {
   children: React.ReactNode;
-  role?: "admin" | "kiosco";
+  roles?: Rol[];
 }
 
-export default function ProtectedRoute({ children, role }: Props) {
-  const user = useAuthStore((s) => s.user);
+const defaultRoute: Record<Rol, string> = {
+  superadmin: "/superadmin",
+  admin: "/admin",
+  empleado: "/",
+};
 
-  if (!user) {
+export default function ProtectedRoute({ children, roles }: Props) {
+  const usuario = useAuthStore((s) => s.usuario);
+
+  if (!usuario) {
     return <Navigate to="/login" replace />;
   }
 
-  if (role && user.role !== role) {
-    if (user.role === "admin") return <Navigate to="/admin" replace />;
-    if (user.role === "kiosco") return <Navigate to="/" replace />;
+  if (roles && !roles.includes(usuario.rol)) {
+    return <Navigate to={defaultRoute[usuario.rol] ?? "/login"} replace />;
   }
 
   return <>{children}</>;

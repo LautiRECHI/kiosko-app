@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import api from "../../api/client";
 import Sidebar from "../../components/Sidebar";
 
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-
 interface StockItem {
   id: string;
   cantidad: number;
@@ -15,23 +13,13 @@ interface StockItem {
   };
 }
 
- [
-  { label: "Dashboard", path: "/admin" },
-  { label: "Productos", path: "/admin/productos" },
-  { label: "Importar", path: "/admin/importar" },
-  { label: "Clientes", path: "/admin/clientes" },
-  { label: "Ventas", path: "/admin/ventas" },
-  { label: "Stock", path: "/admin/stock" },
-  { label: "Configuracion", path: "/admin/config" },
-];
-
 export default function Stock() {
   const [stock, setStock] = useState<StockItem[]>([]);
   const [cargando, setCargando] = useState(true);
   const [filtro, setFiltro] = useState<"todos" | "bajo" | "ok">("todos");
 
   const cargar = () => {
-    api.get(`/stock?tenantId=${TENANT_ID}`)
+    api.get(`/stock`)
       .then((res) => setStock(res.data))
       .catch(() => setStock([]))
       .finally(() => setCargando(false));

@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
+import { useAuthStore } from "../store/authStore";
 
 interface Tenant {
   id: string;
   nombre: string;
-  email: string;
   plan: string;
   activo: boolean;
-  pin_kiosco: string;
   suscripcion_vence: string | null;
   createdAt: string;
   kioscos: { id: string }[];
@@ -21,34 +20,30 @@ export default function Superadmin() {
   const [mostrarForm, setMostrarForm] = useState(false);
   const [editando, setEditando] = useState<Tenant | null>(null);
   const [nombre, setNombre] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [pin, setPin] = useState("1234");
+  const [emailAdmin, setEmailAdmin] = useState("");
+  const [passwordAdmin, setPasswordAdmin] = useState("");
   const [plan, setPlan] = useState("basic");
   const [vencimiento, setVencimiento] = useState("");
   const [guardando, setGuardando] = useState(false);
   const navigate = useNavigate();
-
-  const token = localStorage.getItem("superadmin_token");
+  const logout = useAuthStore((s) => s.logout);
 
   useEffect(() => {
-    if (!token) { navigate("/superadmin/login"); return; }
     cargar();
   }, []);
 
   const cargar = () => {
-    api.get("/superadmin/tenants", { headers: { Authorization: `Bearer ${token}` } })
+    api.get("/superadmin/tenants")
       .then((res) => setTenants(res.data))
-      .catch(() => navigate("/superadmin/login"))
+      .catch(() => {})
       .finally(() => setCargando(false));
   };
 
   const abrirEditar = (t: Tenant) => {
     setEditando(t);
     setNombre(t.nombre);
-    setEmail(t.email);
-    setPassword("");
-    setPin(t.pin_kiosco);
+    setEmailAdmin("");
+    setPasswordAdmin("");
     setPlan(t.plan);
     setVencimiento(t.suscripcion_vence ? t.suscripcion_vence.split("T")[0] : "");
     setMostrarForm(true);
@@ -57,24 +52,24 @@ export default function Superadmin() {
   const cerrarForm = () => {
     setMostrarForm(false);
     setEditando(null);
-    setNombre(""); setEmail(""); setPassword(""); setPin("1234"); setPlan("basic"); setVencimiento("");
+    setNombre(""); setEmailAdmin(""); setPasswordAdmin(""); setPlan("basic"); setVencimiento("");
   };
 
   const guardar = async () => {
-    if (!nombre || !email) return;
+    if (!nombre) return;
+    if (!editando && (!emailAdmin || !passwordAdmin)) return;
     setGuardando(true);
     try {
       if (editando) {
         await api.put(`/superadmin/tenants/${editando.id}`, {
-          nombre, email, password: password || undefined, pin_kiosco: pin, plan,
+          nombre, plan,
           suscripcion_vence: vencimiento || null,
-        }, { headers: { Authorization: `Bearer ${token}` } });
+        });
       } else {
-        if (!password) return;
         await api.post("/superadmin/tenants", {
-          nombre, email, password, pin_kiosco: pin, plan,
+          nombre, emailAdmin, passwordAdmin, plan,
           suscripcion_vence: vencimiento || null,
-        }, { headers: { Authorization: `Bearer ${token}` } });
+        });
       }
       cerrarForm();
       cargar();
@@ -87,7 +82,7 @@ export default function Superadmin() {
 
   const toggleCliente = async (id: string) => {
     try {
-      await api.put(`/superadmin/tenants/${id}/toggle`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      await api.put(`/superadmin/tenants/${id}/toggle`, {});
       cargar();
     } catch {
       alert("Error al actualizar cliente");
@@ -97,16 +92,16 @@ export default function Superadmin() {
   const eliminarCliente = async (id: string, nombre: string) => {
     if (!confirm(`¿Eliminar a ${nombre}? Esta acción no se puede deshacer.`)) return;
     try {
-      await api.delete(`/superadmin/tenants/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      await api.delete(`/superadmin/tenants/${id}`);
       cargar();
     } catch {
       alert("Error al eliminar cliente");
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem("superadmin_token");
-    navigate("/superadmin/login");
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
   };
 
   const activos = tenants.filter((t) => t.activo).length;
@@ -119,7 +114,7 @@ export default function Superadmin() {
           <span className="text-purple-400 font-medium text-sm tracking-wide">ScriptSolutions</span>
           <span className="text-white/40 text-sm ml-2">— Panel SuperAdmin</span>
         </div>
-        <button onClick={logout} className="text-xs text-white/40 hover:text-white/60 transition-colors">
+        <button onClick={handleLogout} className="text-xs text-white/40 hover:text-white/60 transition-colors">
           Cerrar sesión
         </button>
       </div>
@@ -160,18 +155,18 @@ export default function Superadmin() {
                 <div className="text-xs text-white/40 mb-1">Nombre del negocio</div>
                 <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Kiosco El Sol" className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
               </div>
-              <div>
-                <div className="text-xs text-white/40 mb-1">Email</div>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@kioscoelsol.com" className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
-              </div>
-              <div>
-                <div className="text-xs text-white/40 mb-1">{editando ? "Nueva contraseña (dejar vacío para no cambiar)" : "Contraseña"}</div>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
-              </div>
-              <div>
-                <div className="text-xs text-white/40 mb-1">PIN del kiosco</div>
-                <input type="text" value={pin} onChange={(e) => setPin(e.target.value)} placeholder="1234" maxLength={4} className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
-              </div>
+              {!editando && (
+                <>
+                  <div>
+                    <div className="text-xs text-white/40 mb-1">Email del admin</div>
+                    <input type="email" value={emailAdmin} onChange={(e) => setEmailAdmin(e.target.value)} placeholder="admin@kioscoelsol.com" className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-white/40 mb-1">Contraseña del admin</div>
+                    <input type="password" value={passwordAdmin} onChange={(e) => setPasswordAdmin(e.target.value)} placeholder="••••••••" className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500" />
+                  </div>
+                </>
+              )}
               <div>
                 <div className="text-xs text-white/40 mb-1">Plan</div>
                 <select value={plan} onChange={(e) => setPlan(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500">
@@ -203,7 +198,6 @@ export default function Superadmin() {
               <thead>
                 <tr className="border-b border-white/5">
                   <th className="text-left px-5 py-3 text-xs text-white/40 font-medium">Negocio</th>
-                  <th className="text-left px-5 py-3 text-xs text-white/40 font-medium">Email</th>
                   <th className="text-left px-5 py-3 text-xs text-white/40 font-medium">Plan</th>
                   <th className="text-left px-5 py-3 text-xs text-white/40 font-medium">Vencimiento</th>
                   <th className="text-right px-5 py-3 text-xs text-white/40 font-medium">Productos</th>
@@ -215,7 +209,6 @@ export default function Superadmin() {
                 {tenants.map((t) => (
                   <tr key={t.id} className="border-b border-white/5 hover:bg-white/5">
                     <td className="px-5 py-3 font-medium text-white">{t.nombre}</td>
-                    <td className="px-5 py-3 text-white/60">{t.email}</td>
                     <td className="px-5 py-3">
                       <span className="bg-purple-900/40 text-purple-300 text-xs px-2 py-1 rounded-md">{t.plan}</span>
                     </td>

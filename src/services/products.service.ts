@@ -1,14 +1,9 @@
-import prisma from "../lib/prisma";
+import prisma from '../lib/prisma';
 
-export const getAllProducts = async () => {
-  return await prisma.producto.findMany({
-    where: { activo: true },
+export const getAllProducts = (tenantId: string) =>
+  prisma.producto.findMany({
+    where: { activo: true, tenantId },
     include: {
-      variantes: {
-        include: {
-          stock: true,
-        },
-      },
+      variantes: { include: { stock: true } },
     },
   });
-};

@@ -1,31 +1,43 @@
 import { create } from "zustand";
 
-interface AuthUser {
+export interface UsuarioAuth {
   token: string;
-  tenantId: string;
+  id: string;
   nombre: string;
-  role: "admin" | "kiosco";
+  email: string | null;
+  usuario: string | null;
+  rol: "superadmin" | "admin" | "empleado";
+  tenantId: string | null;
 }
 
 interface AuthStore {
-  user: AuthUser | null;
-  login: (user: AuthUser) => void;
+  usuario: UsuarioAuth | null;
+  login: (usuario: UsuarioAuth) => void;
   logout: () => void;
 }
 
 export const useAuthStore = create<AuthStore>((set) => ({
-  user: null,
-  login: (user) => {
-    localStorage.setItem("auth", JSON.stringify(user));
-    set({ user });
+  usuario: null,
+  login: (usuario) => {
+    localStorage.setItem("auth", JSON.stringify(usuario));
+    set({ usuario });
   },
   logout: () => {
     localStorage.removeItem("auth");
-    set({ user: null });
+    set({ usuario: null });
   },
 }));
 
 const stored = localStorage.getItem("auth");
 if (stored) {
-  useAuthStore.setState({ user: JSON.parse(stored) });
-} 
+  try {
+    const data = JSON.parse(stored);
+    if (data?.token && data?.id && ["superadmin", "admin", "empleado"].includes(data?.rol)) {
+      useAuthStore.setState({ usuario: data });
+    } else {
+      localStorage.removeItem("auth");
+    }
+  } catch {
+    localStorage.removeItem("auth");
+  }
+}

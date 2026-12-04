@@ -1,13 +1,20 @@
-import { Router } from "express";
-import { loginSuperadmin, getTenants, createTenant, toggleTenant, updateTenant, deleteTenant } from "../controllers/superadmin.controller";
+import { Router } from 'express';
+import { requireRol } from '../middleware/roles';
+import {
+  getTenants,
+  createTenant,
+  toggleTenant,
+  updateTenant,
+  deleteTenant,
+} from '../controllers/superadmin.controller';
 
 const router = Router();
+const soloSuperadmin = requireRol('superadmin');
 
-router.post("/login", loginSuperadmin);
-router.get("/tenants", getTenants);
-router.post("/tenants", createTenant);
-router.put("/tenants/:id/toggle", toggleTenant);
-router.put("/tenants/:id", updateTenant);
-router.delete("/tenants/:id", deleteTenant);
+router.get('/tenants', soloSuperadmin, getTenants);
+router.post('/tenants', soloSuperadmin, createTenant);
+router.put('/tenants/:id/toggle', soloSuperadmin, toggleTenant);
+router.put('/tenants/:id', soloSuperadmin, updateTenant);
+router.delete('/tenants/:id', soloSuperadmin, deleteTenant);
 
 export default router;

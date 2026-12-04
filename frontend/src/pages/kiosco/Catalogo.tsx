@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../api/client";
 import { useCartStore } from "../../store/cartStore";
+import KioscoTopBar from "../../components/KioscoTopBar";
 
 interface Variante {
   id: string;
@@ -92,6 +93,7 @@ export default function Catalogo() {
 
   return (
     <div className="min-h-screen bg-dark text-white flex flex-col">
+      <KioscoTopBar />
       <div className="bg-dark-card border-b border-white/5 px-6 py-4 flex items-center justify-between">
         <span className="text-primary font-medium tracking-wide text-sm">ScriptSolutions</span>
         <input

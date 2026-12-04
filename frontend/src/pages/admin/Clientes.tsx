@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import api from "../../api/client";
 import Sidebar from "../../components/Sidebar";
 
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-
 interface Cliente {
   id: string;
   nombre: string;
@@ -11,16 +9,6 @@ interface Cliente {
   saldoCuenta: number;
   createdAt: string;
 }
-
- [
-  { label: "Dashboard", path: "/admin" },
-  { label: "Productos", path: "/admin/productos" },
-  { label: "Importar", path: "/admin/importar" },
-  { label: "Clientes", path: "/admin/clientes" },
-  { label: "Ventas", path: "/admin/ventas" },
-  { label: "Stock", path: "/admin/stock" },
-  { label: "Configuracion", path: "/admin/config" },
-];
 
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -32,7 +20,7 @@ export default function Clientes() {
   const [guardando, setGuardando] = useState(false);
 
   const cargarClientes = () => {
-    api.get(`/clients?tenantId=${TENANT_ID}`)
+    api.get(`/clients`)
       .then((res) => setClientes(res.data))
       .catch(() => setClientes([]))
       .finally(() => setCargando(false));
@@ -46,7 +34,7 @@ export default function Clientes() {
     if (!nombre.trim()) return;
     setGuardando(true);
     try {
-      await api.post("/clients", { tenantId: TENANT_ID, nombre, telefono });
+      await api.post("/clients", { nombre, telefono });
       setNombre("");
       setTelefono("");
       setMostrarForm(false);

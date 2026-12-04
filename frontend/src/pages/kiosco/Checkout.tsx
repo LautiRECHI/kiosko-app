@@ -2,10 +2,7 @@ import { useState, useEffect } from "react";
 import { useCartStore } from "../../store/cartStore";
 import { useNavigate } from "react-router-dom";
 import api from "../../api/client";
-
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-const CBU = "0000003100012345678901";
-const ALIAS = "KIOSCO.DEMO.MP";
+import KioscoTopBar from "../../components/KioscoTopBar";
 
 interface Cliente {
   id: string;
@@ -25,6 +22,7 @@ interface TicketData {
 export default function Checkout() {
   const { items, total, limpiar } = useCartStore();
   const navigate = useNavigate();
+  const [config, setConfig] = useState({ cbu: "", alias: "" });
   const [metodoPago, setMetodoPago] = useState<string | null>(null);
   const [submetodo, setSubmetodo] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
@@ -37,8 +35,12 @@ export default function Checkout() {
   const [mostrarNuevoCliente, setMostrarNuevoCliente] = useState(false);
 
   useEffect(() => {
+    api.get("/config").then((res) => setConfig({ cbu: res.data.cbu ?? "", alias: res.data.alias ?? "" })).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (metodoPago === "cuenta_corriente") {
-      api.get(`/clients?tenantId=${TENANT_ID}`).then((res) => setClientes(res.data));
+      api.get(`/clients`).then((res) => setClientes(res.data));
     }
   }, [metodoPago]);
 
@@ -49,7 +51,7 @@ export default function Checkout() {
   const crearYSeleccionarCliente = async () => {
     if (!nuevoNombre.trim()) return;
     try {
-      const res = await api.post("/clients", { tenantId: TENANT_ID, nombre: nuevoNombre, telefono: nuevoTelefono });
+      const res = await api.post("/clients", { nombre: nuevoNombre, telefono: nuevoTelefono });
       setClienteSeleccionado(res.data);
       setMostrarNuevoCliente(false);
       setNuevoNombre("");
@@ -91,7 +93,6 @@ export default function Checkout() {
       const ventaItems = items.map((i) => ({ ...i }));
       const ventaTotal = total();
       await api.post("/sales", {
-        tenantId: TENANT_ID,
         clienteId: clienteSeleccionado?.id || null,
         items: items.map((i) => ({
           varianteId: i.varianteId,
@@ -166,6 +167,7 @@ export default function Checkout() {
 
   return (
     <div className="min-h-screen bg-dark text-white flex flex-col">
+      <KioscoTopBar />
       <div className="bg-dark-card border-b border-white/5 px-6 py-4 flex items-center justify-between">
         <button onClick={() => navigate("/carrito")} className="text-primary text-sm font-medium">← Volver al carrito</button>
         <span className="text-white font-medium">Checkout</span>
@@ -224,8 +226,8 @@ export default function Checkout() {
             )}
             {submetodo === "transferencia" && (
               <div className="mt-4 bg-dark-card border border-white/5 rounded-xl p-4 flex flex-col gap-3">
-                <div className="flex justify-between items-center"><span className="text-xs text-muted">CBU</span><span className="text-sm text-white font-mono">{CBU}</span></div>
-                <div className="flex justify-between items-center"><span className="text-xs text-muted">Alias</span><span className="text-sm text-white font-mono">{ALIAS}</span></div>
+                <div className="flex justify-between items-center"><span className="text-xs text-muted">CBU</span><span className="text-sm text-white font-mono">{config.cbu || "—"}</span></div>
+                <div className="flex justify-between items-center"><span className="text-xs text-muted">Alias</span><span className="text-sm text-white font-mono">{config.alias || "—"}</span></div>
                 <div className="flex justify-between items-center border-t border-white/5 pt-3"><span className="text-xs text-muted">Monto</span><span className="text-primary font-medium">${total().toLocaleString("es-AR", { maximumFractionDigits: 0 })}</span></div>
               </div>
             )}

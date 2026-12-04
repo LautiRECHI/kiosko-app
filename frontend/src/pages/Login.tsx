@@ -3,8 +3,14 @@ import { useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 
+const rolRuta: Record<string, string> = {
+  superadmin: "/superadmin",
+  admin: "/admin",
+  empleado: "/",
+};
+
 export default function Login() {
-  const [email, setEmail] = useState("");
+  const [identificador, setIdentificador] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -110,20 +116,30 @@ export default function Login() {
   }, []);
 
   const handleLogin = async () => {
-    if (!email || !password) return;
+    if (!identificador || !password) return;
     setCargando(true);
     setError("");
     try {
-      const res = await api.post("/auth/login", { email, password });
+      const res = await api.post("/auth/login", { identificador, password });
+      const u = res.data.usuario;
       login({
         token: res.data.token,
-        tenantId: res.data.tenant.id,
-        nombre: res.data.tenant.nombre,
-        role: "admin",
+        id: u.id,
+        nombre: u.nombre,
+        email: u.email,
+        usuario: u.usuario,
+        rol: u.rol,
+        tenantId: u.tenantId,
       });
-      navigate("/admin");
-    } catch {
-      setError("Email o contraseña incorrectos");
+      navigate(rolRuta[u.rol] ?? "/login");
+    } catch (err: any) {
+      if (err.response?.status === 429) {
+        const mins: number = err.response?.data?.minutosRestantes ?? 15;
+        const msg: string = err.response?.data?.error ?? "Demasiados intentos.";
+        setError(`${msg} Intentá de nuevo en ${mins} minuto${mins === 1 ? "" : "s"}.`);
+      } else {
+        setError(err.response?.data?.error || "Error al iniciar sesión");
+      }
     } finally {
       setCargando(false);
     }
@@ -156,18 +172,18 @@ export default function Login() {
 
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div>
-              <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)", marginBottom: "6px" }}>Email</div>
+              <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)", marginBottom: "6px" }}>Email o usuario</div>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={identificador}
+                onChange={(e) => setIdentificador(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-                placeholder="admin@tunegocio.com"
+                placeholder="admin@negocio.com o empleado1"
                 style={{ width: "100%", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "10px", padding: "12px 16px", fontSize: "14px", color: "#fff", outline: "none", boxSizing: "border-box" }}
               />
             </div>
             <div>
-              <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)", marginBottom: "6px" }}>Contraseña</div>
+              <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)", marginBottom: "6px" }}>Contraseña o PIN</div>
               <input
                 type="password"
                 value={password}

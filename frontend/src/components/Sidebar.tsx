@@ -8,6 +8,7 @@ const navItems = [
   { label: "Clientes", path: "/admin/clientes" },
   { label: "Ventas", path: "/admin/ventas" },
   { label: "Stock", path: "/admin/stock" },
+  { label: "Empleados", path: "/admin/empleados" },
   { label: "Configuracion", path: "/admin/config" },
 ];
 
@@ -18,7 +19,7 @@ interface Props {
 export default function Sidebar({ active }: Props) {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
-  const user = useAuthStore((s) => s.user);
+  const usuario = useAuthStore((s) => s.usuario);
 
   const handleLogout = () => {
     logout();
@@ -29,7 +30,7 @@ export default function Sidebar({ active }: Props) {
     <aside className="w-56 bg-white border-r border-gray-100 flex flex-col">
       <div className="px-6 py-5 border-b border-gray-100">
         <span className="text-primary-dark font-medium text-sm tracking-wide">ScriptSolutions</span>
-        <div className="text-xs text-gray-400 mt-0.5">{user?.nombre || "Panel admin"}</div>
+        <div className="text-xs text-gray-400 mt-0.5">{usuario?.nombre || "Panel admin"}</div>
       </div>
       <nav className="flex-1 py-4">
         {navItems.map((item) => (

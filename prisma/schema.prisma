@@ -7,24 +7,43 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Tenant {
-  id                 String    @id @default(uuid())
-  nombre             String
-  plan               String    @default("basic")
-  iva_porcentaje     Float     @default(21)
-  margen_porcentaje  Float     @default(35)
-  cbu                String?
-  alias              String?
-  email              String    @unique
-  password           String
-  pin_kiosco         String    @default("1234")
-  activo             Boolean   @default(true)
-  suscripcion_vence  DateTime?
-  createdAt          DateTime  @default(now())
+enum Rol {
+  superadmin
+  admin
+  empleado
+}
 
-  kioscos    Kiosco[]
-  productos  Producto[]
-  clientes   Cliente[]
+model Tenant {
+  id                String    @id @default(uuid())
+  nombre            String
+  plan              String    @default("basic")
+  iva_porcentaje    Float     @default(21)
+  margen_porcentaje Float     @default(35)
+  cbu               String?
+  alias             String?
+  activo            Boolean   @default(true)
+  suscripcion_vence DateTime?
+  createdAt         DateTime  @default(now())
+
+  kioscos   Kiosco[]
+  productos Producto[]
+  clientes  Cliente[]
+  usuarios  Usuario[]
+}
+
+model Usuario {
+  id           String   @id @default(uuid())
+  tenantId     String?
+  nombre       String
+  email        String?  @unique
+  usuario      String?  @unique
+  passwordHash String
+  rol          Rol
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant?  @relation(fields: [tenantId], references: [id])
+  ventas Venta[]
 }
 
 model Kiosco {
@@ -53,36 +72,36 @@ model Producto {
 }
 
 model Variante {
-  id            String   @id @default(uuid())
-  productoId    String
-  sabor_tipo    String
-  precio        Float
-  precioCosto   Float
-  codigoBarras  String?
-  createdAt     DateTime @default(now())
+  id           String   @id @default(uuid())
+  productoId   String
+  sabor_tipo   String
+  precio       Float
+  precioCosto  Float
+  codigoBarras String?
+  createdAt    DateTime @default(now())
 
-  producto    Producto    @relation(fields: [productoId], references: [id])
-  stock       Stock?
-  ventaItems  VentaItem[]
+  producto   Producto    @relation(fields: [productoId], references: [id])
+  stock      Stock?
+  ventaItems VentaItem[]
 }
 
 model Stock {
-  id           String   @id @default(uuid())
-  varianteId   String   @unique
-  cantidad     Int      @default(0)
-  stockMinimo  Int      @default(5)
-  updatedAt    DateTime @updatedAt
+  id          String   @id @default(uuid())
+  varianteId  String   @unique
+  cantidad    Int      @default(0)
+  stockMinimo Int      @default(5)
+  updatedAt   DateTime @updatedAt
 
   variante Variante @relation(fields: [varianteId], references: [id])
 }
 
 model Cliente {
-  id           String   @id @default(uuid())
-  tenantId     String
-  nombre       String
-  telefono     String?
-  saldoCuenta  Float    @default(0)
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  tenantId    String
+  nombre      String
+  telefono    String?
+  saldoCuenta Float    @default(0)
+  createdAt   DateTime @default(now())
 
   tenant Tenant  @relation(fields: [tenantId], references: [id])
   ventas Venta[]
@@ -92,18 +111,20 @@ model Venta {
   id        String   @id @default(uuid())
   kioscoId  String
   clienteId String?
+  usuarioId String?
   total     Float
   estado    String   @default("completada")
   createdAt DateTime @default(now())
 
-  kiosco  Kiosco     @relation(fields: [kioscoId], references: [id])
-  cliente Cliente?   @relation(fields: [clienteId], references: [id])
-  items   VentaItem[]
-  pagos   Pago[]
+  kiosco   Kiosco      @relation(fields: [kioscoId], references: [id])
+  cliente  Cliente?    @relation(fields: [clienteId], references: [id])
+  usuario  Usuario?    @relation(fields: [usuarioId], references: [id])
+  items    VentaItem[]
+  pagos    Pago[]
 }
 
 model VentaItem {
-  id             String  @id @default(uuid())
+  id             String @id @default(uuid())
   ventaId        String
   varianteId     String
   cantidad       Int
@@ -123,11 +144,4 @@ model Pago {
   createdAt         DateTime @default(now())
 
   venta Venta @relation(fields: [ventaId], references: [id])
-}
-
-model Superadmin {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  createdAt DateTime @default(now())
 }

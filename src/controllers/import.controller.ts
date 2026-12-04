@@ -1,25 +1,26 @@
-import { Request, Response } from "express";
-import { parseExcel, importProducts } from "../services/import.service";
+import { Request, Response } from 'express';
+import { parseExcel, importProducts } from '../services/import.service';
 
-export const previewImport = async (req: Request, res: Response) => {
+export const previewImport = async (req: Request, res: Response): Promise<void> => {
   try {
     if (!req.file) {
-      res.status(400).json({ error: "No se subió ningún archivo" });
+      res.status(400).json({ error: 'No se subió ningún archivo' });
       return;
     }
     const rows = parseExcel(req.file.buffer);
     res.json(rows);
-  } catch (error) {
-    res.status(500).json({ error: "Error al procesar el archivo" });
+  } catch {
+    res.status(500).json({ error: 'Error al procesar el archivo' });
   }
 };
 
-export const confirmImport = async (req: Request, res: Response) => {
+export const confirmImport = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { rows, tenantId, iva, margen } = req.body;
+    const tenantId = req.usuario.tenantId!;
+    const { rows, iva, margen } = req.body;
     await importProducts(rows, tenantId, iva ?? 21, margen ?? 35);
-    res.json({ mensaje: "Productos importados correctamente" });
-  } catch (error) {
-    res.status(500).json({ error: "Error al importar productos" });
+    res.json({ mensaje: 'Productos importados correctamente' });
+  } catch {
+    res.status(500).json({ error: 'Error al importar productos' });
   }
 };

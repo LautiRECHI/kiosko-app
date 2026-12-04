@@ -2,8 +2,6 @@ import { useState } from "react";
 import api from "../../api/client";
 import Sidebar from "../../components/Sidebar";
 
-const TENANT_ID = "05b12305-6d76-4e8d-a0e3-394737427413";
-
 interface FilaPreview {
   fila: number;
   nombre: string;
@@ -51,7 +49,6 @@ export default function Importar() {
     setCargando(true);
     try {
       await api.post("/import/confirm", {
-        tenantId: TENANT_ID,
         iva,
         margen,
         rows: preview.filter((r) => r.errors.length === 0),
@@ -68,16 +65,6 @@ export default function Importar() {
 
   const filasSinError = preview.filter((r) => r.errors.length === 0);
   const filasConError = preview.filter((r) => r.errors.length > 0);
-
-   [
-    { label: "Dashboard", path: "/admin" },
-    { label: "Productos", path: "/admin/productos" },
-    { label: "Importar", path: "/admin/importar" },
-    { label: "Clientes", path: "/admin/clientes" },
-    { label: "Ventas", path: "/admin/ventas" },
-    { label: "Stock", path: "/admin/stock" },
-    { label: "Configuracion", path: "/admin/config" },
-  ];
 
   return (
     <div className="min-h-screen bg-gray-50 flex">

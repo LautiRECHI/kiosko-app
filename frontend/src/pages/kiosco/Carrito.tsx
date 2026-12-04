@@ -1,5 +1,6 @@
 import { useCartStore } from "../../store/cartStore";
 import { useNavigate } from "react-router-dom";
+import KioscoTopBar from "../../components/KioscoTopBar";
 
 export default function Carrito() {
   const { items, quitar, limpiar, total } = useCartStore();
@@ -7,6 +8,7 @@ export default function Carrito() {
 
   return (
     <div className="min-h-screen bg-dark text-white flex flex-col">
+      <KioscoTopBar />
       <div className="bg-dark-card border-b border-white/5 px-6 py-4 flex items-center justify-between">
         <button
           onClick={() => navigate("/")}
