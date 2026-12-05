@@ -20,12 +20,13 @@ interface TicketData {
 }
 
 export default function Checkout() {
-  const { items, total, limpiar } = useCartStore();
+  const { items, total, limpiar, actualizarPrecios } = useCartStore();
   const navigate = useNavigate();
   const [config, setConfig] = useState({ cbu: "", alias: "" });
   const [metodoPago, setMetodoPago] = useState<string | null>(null);
   const [submetodo, setSubmetodo] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [ticket, setTicket] = useState<TicketData | null>(null);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [busquedaCliente, setBusquedaCliente] = useState("");
@@ -89,36 +90,42 @@ export default function Checkout() {
     if (metodoPago === "mercadopago" && !submetodo) return;
     if (metodoPago === "cuenta_corriente" && !clienteSeleccionado) return;
     setProcesando(true);
+    setErrorMsg(null);
     try {
-      const ventaItems = items.map((i) => ({ ...i }));
-      const ventaTotal = total();
-      await api.post("/sales", {
+      const res = await api.post("/sales", {
         clienteId: clienteSeleccionado?.id || null,
         items: items.map((i) => ({
           varianteId: i.varianteId,
           cantidad: i.cantidad,
-          precioUnitario: i.precio,
         })),
         pago: {
           metodo: metodoPago === "mercadopago" ? `mercadopago_${submetodo}` : metodoPago,
-          monto: ventaTotal,
+          monto: total(),
         },
       });
+      const venta = res.data;
       limpiar();
       setTicket({
-        items: ventaItems.map((i) => ({
-          nombre: i.nombre,
-          sabor_tipo: i.sabor_tipo,
-          cantidad: i.cantidad,
-          precio: i.precio,
+        items: venta.items.map((item: { cantidad: number; precioUnitario: number; variante: { sabor_tipo: string; producto: { nombre: string } } }) => ({
+          nombre: item.variante.producto.nombre,
+          sabor_tipo: item.variante.sabor_tipo,
+          cantidad: item.cantidad,
+          precio: item.precioUnitario,
         })),
-        total: ventaTotal,
+        total: venta.total,
         metodo: metodoLabel(),
         fecha: new Date().toLocaleString("es-AR"),
         numero: Math.floor(Math.random() * 9000 + 1000).toString(),
       });
-    } catch {
-      alert("Error al procesar la venta");
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { status?: number; data?: { error?: string; preciosActuales?: { varianteId: string; precio: number }[] } } };
+      const data = axiosErr?.response?.data;
+      if (axiosErr?.response?.status === 409 && data?.preciosActuales) {
+        actualizarPrecios(data.preciosActuales);
+        setErrorMsg("Los precios cambiaron, revisá el total");
+      } else {
+        setErrorMsg(data?.error ?? "Error al procesar la venta");
+      }
     } finally {
       setProcesando(false);
     }
@@ -279,6 +286,12 @@ export default function Checkout() {
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-lg px-4 py-3">
+            {errorMsg}
           </div>
         )}
 

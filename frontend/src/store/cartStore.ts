@@ -14,6 +14,7 @@ interface CartStore {
   quitar: (varianteId: string) => void;
   limpiar: () => void;
   total: () => number;
+  actualizarPrecios: (precios: { varianteId: string; precio: number }[]) => void;
 }
 
 export const useCartStore = create<CartStore>((set, get) => ({
@@ -38,4 +39,12 @@ export const useCartStore = create<CartStore>((set, get) => ({
   },
   limpiar: () => set({ items: [] }),
   total: () => get().items.reduce((acc, i) => acc + i.precio * i.cantidad, 0),
+  actualizarPrecios: (precios) => {
+    const mapa = new Map(precios.map((p) => [p.varianteId, p.precio]));
+    set({
+      items: get().items.map((i) =>
+        mapa.has(i.varianteId) ? { ...i, precio: mapa.get(i.varianteId)! } : i
+      ),
+    });
+  },
 }));

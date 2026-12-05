@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { crearVenta } from '../services/sales.service';
+import { crearVenta, VentaError } from '../services/sales.service';
 import prisma from '../lib/prisma';
 
 export const getSales = async (req: Request, res: Response): Promise<void> => {
@@ -37,9 +37,16 @@ export const postSale = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const venta = await crearVenta(kiosco.id, items, pago, clienteId, usuarioId);
+    const venta = await crearVenta(kiosco.id, tenantId, items, pago, clienteId, usuarioId);
     res.json(venta);
-  } catch {
+  } catch (err) {
+    if (err instanceof VentaError) {
+      const body: Record<string, unknown> = { error: err.message };
+      if (err.data) Object.assign(body, err.data);
+      res.status(err.status).json(body);
+      return;
+    }
+    console.error('[postSale]', err);
     res.status(500).json({ error: 'Error al crear la venta' });
   }
 };
