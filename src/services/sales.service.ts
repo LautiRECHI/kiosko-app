@@ -1,3 +1,4 @@
+import { TipoMovimiento } from '@prisma/client';
 import prisma from '../lib/prisma';
 
 export class VentaError extends Error {
@@ -136,6 +137,17 @@ export const crearVenta = (
           `Stock insuficiente: ${v.producto.nombre} ${v.sabor_tipo} (modificado concurrentemente)`
         );
       }
+
+      const stockTrasVenta = await tx.stock.findUnique({ where: { varianteId: item.varianteId } });
+      await tx.movimientoStock.create({
+        data: {
+          varianteId: item.varianteId,
+          tipo: TipoMovimiento.venta,
+          cantidad: -item.cantidad,
+          stockResultante: stockTrasVenta!.cantidad,
+          usuarioId,
+        },
+      });
     }
 
     // 8. Cuenta corriente: saldo negativo = deuda del cliente

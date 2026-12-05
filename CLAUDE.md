@@ -9,9 +9,19 @@ Software para ingreso y egreso de productos en kioscos chicos. Multi-cliente (te
 - Frontend (`frontend/`): React + Vite + Tailwind + Zustand + react-router. Deploy en Vercel.
 
 ## Estructura
-- `prisma/schema.prisma`: Tenant, Kiosco, Producto → Variante → Stock, Cliente, Venta → VentaItem / Pago, Superadmin
+- `prisma/schema.prisma`: Tenant, Kiosco, Producto → Variante → Stock → MovimientoStock, Cliente, Venta → VentaItem / Pago, Usuario
 - `src/routes` → `src/controllers` → `src/services`
 - `frontend/src/pages/{kiosco,admin}`, `frontend/src/api/client.ts`, `frontend/src/store`
+
+## Ingreso y movimientos de stock (dic 2026)
+- `MovimientoStock`: varianteId, tipo (ingreso|ajuste|venta|importacion), cantidad con signo, stockResultante (leído del update, nunca de lectura previa), motivo?, costoUnitario?, usuarioId?, createdAt.
+- **Ingreso** (`POST /stock/ingreso`, admin): batch con upsert de Stock, recalcula precio si cambia costo (IVA + margen del tenant), unifica items duplicados, todo en `$transaction`.
+- **Ajuste** (`POST /stock/ajuste`, admin): `updateMany WHERE cantidad >= |cantidad|` para negativos (igual que ventas). Motivo obligatorio. Nunca deja stock negativo.
+- **Historial** (`GET /stock/movimientos`, admin): paginado 50/página, filtros por varianteId, tipo, desde, hasta.
+- **Búsqueda de variantes** (`GET /stock/buscar?q=`, admin): busca por nombre de producto, sabor_tipo o codigoBarras exacto. Preparado para pistola escáner (input autoFocus + Enter en frontend).
+- **Ventas**: registran MovimientoStock tipo `venta` dentro de la misma `$transaction`.
+- **Importar Excel**: si variante ya existe, suma stock_inicial como movimiento `importacion` (antes salteaba).
+- **Frontend**: página `/admin/ingreso` (IngresoStock.tsx) + tabs Inventario/Historial en Stock.tsx con modal de ajuste por fila.
 
 ## Diseño decidido: login único y roles (dic 2026)
 Reemplaza el esquema actual de tres logins (`/login`, `/login-kiosco`, `/superadmin/login`) y del PIN compartido del kiosco.
@@ -37,12 +47,11 @@ Reemplaza el esquema actual de tres logins (`/login`, `/login-kiosco`, `/superad
 2. Las rutas confían en el `tenantId` del cliente; `/products` devuelve productos de todos los tenants. El tenant debe salir del token.
 3. Frontend tiene hardcodeados `TENANT_ID`, CBU y alias (Checkout, Clientes, Ventas, etc.).
 4. `JWT_SECRET` con default `scriptsolutions_secret` y `server.ts` no carga `dotenv`, así que nunca lee el `.env`. Además `cors()` está abierto y el PIN default es `1234`.
-5. Venta: el precio viene del navegador, el stock puede quedar negativo, venta + stock + cuenta corriente sin transacción (`prisma.$transaction`).
-6. `updateConfig` recibe CBU/alias pero no los guarda.
+5. ~~Venta: el precio viene del navegador~~ — resuelto: precios salen de la DB, stock protegido con `updateMany WHERE cantidad >= pedida`, todo en `$transaction`.
+6. ~~`updateConfig` recibe CBU/alias pero no los guarda~~ — ya funciona correctamente.
 
 ## Funcionalidad faltante
-- Ingreso de stock (objetivo original): alta manual de mercadería, ajustes y historial de movimientos (nuevo modelo `MovimientoStock`).
-- Reimportar Excel saltea variantes existentes en vez de sumar stock.
+- Ingreso con pistola de código de barras: el campo buscar en IngresoStock ya tiene autoFocus y busca por codigoBarras exacto. Falta conectar un lector real y testear el flujo.
 - Editar/borrar productos, pagos de cuenta corriente, número de ticket correlativo, reportes, integración real con Mercado Pago.
 
 ## Convenciones

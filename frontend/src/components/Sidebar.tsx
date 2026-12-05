@@ -7,6 +7,7 @@ const navItems = [
   { label: "Importar", path: "/admin/importar" },
   { label: "Clientes", path: "/admin/clientes" },
   { label: "Ventas", path: "/admin/ventas" },
+  { label: "Ingreso", path: "/admin/ingreso" },
   { label: "Stock", path: "/admin/stock" },
   { label: "Empleados", path: "/admin/empleados" },
   { label: "Configuracion", path: "/admin/config" },

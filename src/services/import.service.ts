@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { TipoMovimiento } from "@prisma/client";
 import prisma from "../lib/prisma";
 
 export const parseExcel = (buffer: Buffer) => {
@@ -31,7 +32,8 @@ export const importProducts = async (
   rows: any[],
   tenantId: string,
   ivaPorc: number,
-  margenPorc: number
+  margenPorc: number,
+  usuarioId?: string
 ) => {
   for (const row of rows) {
     if (row.errors.length > 0) continue;
@@ -56,7 +58,27 @@ export const importProducts = async (
       where: { productoId: producto.id, sabor_tipo: row.sabor_tipo },
     });
 
-    if (varianteExiste) continue;
+    if (varianteExiste) {
+      // Sumar stock_inicial como movimiento "importacion" en vez de saltear
+      if (row.stockInicial > 0) {
+        const stock = await prisma.stock.upsert({
+          where: { varianteId: varianteExiste.id },
+          update: { cantidad: { increment: row.stockInicial } },
+          create: { varianteId: varianteExiste.id, cantidad: row.stockInicial },
+        });
+        await prisma.movimientoStock.create({
+          data: {
+            varianteId: varianteExiste.id,
+            tipo: TipoMovimiento.importacion,
+            cantidad: row.stockInicial,
+            stockResultante: stock.cantidad,
+            motivo: "Importación Excel",
+            usuarioId,
+          },
+        });
+      }
+      continue;
+    }
 
     const variante = await prisma.variante.create({
       data: {
@@ -68,11 +90,24 @@ export const importProducts = async (
       },
     });
 
-    await prisma.stock.create({
+    const stock = await prisma.stock.create({
       data: {
         varianteId: variante.id,
         cantidad: row.stockInicial,
       },
     });
+
+    if (row.stockInicial > 0) {
+      await prisma.movimientoStock.create({
+        data: {
+          varianteId: variante.id,
+          tipo: TipoMovimiento.importacion,
+          cantidad: row.stockInicial,
+          stockResultante: stock.cantidad,
+          motivo: "Importación Excel",
+          usuarioId,
+        },
+      });
+    }
   }
 };

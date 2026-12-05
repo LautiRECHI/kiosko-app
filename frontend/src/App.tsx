@@ -10,6 +10,7 @@ import Importar from "./pages/admin/Importar";
 import Ventas from "./pages/admin/Ventas";
 import Clientes from "./pages/admin/Clientes";
 import Stock from "./pages/admin/Stock";
+import IngresoStock from "./pages/admin/IngresoStock";
 import Configuracion from "./pages/admin/Configuracion";
 import Empleados from "./pages/admin/Empleados";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -51,6 +52,9 @@ function App() {
         } />
         <Route path="/admin/stock" element={
           <ProtectedRoute roles={["admin"]}><Stock /></ProtectedRoute>
+        } />
+        <Route path="/admin/ingreso" element={
+          <ProtectedRoute roles={["admin"]}><IngresoStock /></ProtectedRoute>
         } />
         <Route path="/admin/config" element={
           <ProtectedRoute roles={["admin"]}><Configuracion /></ProtectedRoute>

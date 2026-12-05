@@ -13,6 +13,13 @@ enum Rol {
   empleado
 }
 
+enum TipoMovimiento {
+  ingreso
+  ajuste
+  venta
+  importacion
+}
+
 model Tenant {
   id                String    @id @default(uuid())
   nombre            String
@@ -42,8 +49,9 @@ model Usuario {
   activo       Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  tenant Tenant?  @relation(fields: [tenantId], references: [id])
-  ventas Venta[]
+  tenant     Tenant?           @relation(fields: [tenantId], references: [id])
+  ventas     Venta[]
+  movimientos MovimientoStock[]
 }
 
 model Kiosco {
@@ -80,9 +88,10 @@ model Variante {
   codigoBarras String?
   createdAt    DateTime @default(now())
 
-  producto   Producto    @relation(fields: [productoId], references: [id])
-  stock      Stock?
-  ventaItems VentaItem[]
+  producto    Producto          @relation(fields: [productoId], references: [id])
+  stock       Stock?
+  ventaItems  VentaItem[]
+  movimientos MovimientoStock[]
 }
 
 model Stock {
@@ -144,4 +153,19 @@ model Pago {
   createdAt         DateTime @default(now())
 
   venta Venta @relation(fields: [ventaId], references: [id])
+}
+
+model MovimientoStock {
+  id              String         @id @default(uuid())
+  varianteId      String
+  tipo            TipoMovimiento
+  cantidad        Int
+  stockResultante Int
+  motivo          String?
+  costoUnitario   Float?
+  usuarioId       String?
+  createdAt       DateTime       @default(now())
+
+  variante Variante @relation(fields: [varianteId], references: [id])
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id])
 }
