@@ -17,6 +17,10 @@ Software para ingreso y egreso de productos en kioscos chicos. Multi-cliente (te
 - Antes de dar algo por terminado, correr `npx tsc --noEmit` en la raíz y en `frontend/`.
 - Código y nombres en español, como el existente. Cada cambio de schema con su migración.
 - Seeds: `npx prisma db seed` (`src/seed.ts`, con upsert).
+- **Fechas y zona horaria (Argentina = UTC-3, sin DST):**
+  - En el backend, todo filtro por rango de días usa `rangoDiaArgentina(desde, hasta)` de `src/utils/fechas.ts`. Nunca construir `new Date(str + 'T00:00:00.000Z')` ni `new Date(str + 'T23:59:59.999Z')` directamente.
+  - En el frontend, para calcular "hoy" usar `new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })`, nunca `toISOString().split("T")[0]` (da la fecha UTC, que después de las 21:00 ART devuelve el día siguiente).
+  - Para mostrar fechas/horas al usuario, siempre pasar `timeZone: "America/Argentina/Buenos_Aires"` a `toLocaleString` / `toLocaleDateString`.
 
 ## Estructura
 - `prisma/schema.prisma`: Tenant, Kiosco, Usuario, Producto → Variante → Stock / MovimientoStock, Cliente, Venta → VentaItem / Pago
@@ -46,14 +50,18 @@ Software para ingreso y egreso de productos en kioscos chicos. Multi-cliente (te
 - **Importar Excel**: columnas `nombre`, `categoria`, `sabor_tipo`, `precio` (costo), `codigo_barras`, `stock_inicial`. Si la variante existe, suma stock como movimiento `importacion`.
 - Frontend: `/admin/ingreso` (IngresoStock.tsx) y Stock.tsx con pestañas Inventario e Historial y modal de ajuste.
 
+## Lector de código de barras (hecho dic 2026, falta probar con pistola real)
+- Catálogo: listener a nivel `window` captura ráfagas < 50 ms + Enter aunque el buscador no tenga foco; no intercepta si otro input tiene foco. Chequea stock vs. carrito antes de agregar. Beeps con Web Audio (`src/utils/beep.ts`): tono agudo = OK, onda sierra = error. Devuelve foco al buscador después de cada acción.
+- IngresoStock: 1 resultado → auto-selecciona (si ya está en la lista pendiente suma +1 directo); Enter en cantidad agrega a la lista.
+- Productos (admin): columna "Código de barras" con edición inline; el campo acepta escaneo directo. Backend valida unicidad por tenant (409 con nombre del conflicto).
+- Import Excel: `codigo_barras` numérico se convierte a string con `.toFixed(0)` para evitar notación científica. Duplicado en el tenant → variante se crea sin código (no falla la importación).
+
+## Ventas con filtros (hecho dic 2026)
+- `GET /sales` acepta query params `empleadoId`, `desde`, `hasta` (YYYY-MM-DD, hora Argentina) y `pagina` (50 por página).
+- Responde `{ ventas, resumen: { cantidadVentas, totalMonto, porMetodo }, pagina, totalPaginas }`.
+- Frontend: barra de filtros (selector de empleado — activos e inactivos —, pickers de fecha con default "hoy" en hora ART), resumen del período (tarjetas + chips por método), columna empleado en la tabla, paginación.
+
 ## Pendiente (prioridad)
-1. **Lector de código de barras** (funciona como teclado + Enter):
-   - En Catálogo, capturar el escaneo aunque el buscador no tenga foco (ráfaga de teclas + Enter a nivel de ventana) y devolver el foco al buscador.
-   - En el admin, Productos: ver y editar el código de barras de cada variante, escaneándolo en el campo.
-   - Código de barras único dentro del tenant (validar en el backend).
-   - Avisar si no hay stock al escanear.
-   - En IngresoStock ya funciona la búsqueda por código con Enter: probarla con lector real.
-2. Filtrar ventas por empleado en el admin.
-3. Producción: cambiar las claves demo, definir `CORS_ORIGIN`, publicar el backend y pasar el límite de intentos a almacenamiento persistente si hay más de una instancia.
-4. Editar y borrar productos, pagos de cuenta corriente, número de ticket correlativo, reportes, Mercado Pago real, reemplazar `xlsx` 0.18.5 (vulnerable).
-5. A evaluar: versión instalable en PC sin internet (Electron o Tauri + SQLite).
+1. Producción: cambiar las claves demo, definir `CORS_ORIGIN`, publicar el backend y pasar el límite de intentos a almacenamiento persistente si hay más de una instancia.
+2. Editar y borrar productos, pagos de cuenta corriente, número de ticket correlativo, reportes, Mercado Pago real, reemplazar `xlsx` 0.18.5 (vulnerable).
+3. A evaluar: versión instalable en PC sin internet (Electron o Tauri + SQLite).

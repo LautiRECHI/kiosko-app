@@ -1,5 +1,6 @@
 import { Prisma, TipoMovimiento } from '@prisma/client';
 import prisma from '../lib/prisma';
+import { rangoDiaArgentina } from '../utils/fechas';
 
 export interface ItemIngreso {
   varianteId: string;
@@ -166,12 +167,8 @@ export const getMovimientos = async (
   };
   if (filtros.varianteId) where.varianteId = filtros.varianteId;
   if (filtros.tipo) where.tipo = filtros.tipo as TipoMovimiento;
-  if (filtros.desde || filtros.hasta) {
-    where.createdAt = {
-      ...(filtros.desde ? { gte: new Date(filtros.desde) } : {}),
-      ...(filtros.hasta ? { lte: new Date(filtros.hasta) } : {}),
-    };
-  }
+  const fechaFilter = rangoDiaArgentina(filtros.desde, filtros.hasta);
+  if (Object.keys(fechaFilter).length > 0) where.createdAt = fechaFilter;
 
   const [movimientos, total] = await prisma.$transaction([
     prisma.movimientoStock.findMany({
