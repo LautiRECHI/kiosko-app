@@ -3,57 +3,57 @@
 Software para ingreso y egreso de productos en kioscos chicos. Multi-cliente (tenants), con panel superadmin.
 
 ## Stack
-- Backend (raíz): Node + TypeScript, Express 5, Prisma 5, PostgreSQL, JWT, bcryptjs, multer + xlsx.
+- Backend (raíz): Node + TypeScript, Express 5, Prisma 5.22, PostgreSQL (Neon), JWT, bcryptjs, multer + xlsx.
   - `npm run dev` | `npm run build` | `npm start`
-  - Env: `DATABASE_URL`, `JWT_SECRET`, `PORT`
+  - Env (`.env`, no se sube): `DATABASE_URL`, `JWT_SECRET` (obligatorio), `CORS_ORIGIN` (default `http://localhost:5173`), `PORT`
 - Frontend (`frontend/`): React + Vite + Tailwind + Zustand + react-router. Deploy en Vercel.
+- Entorno de desarrollo: Windows + PowerShell. En comandos para el usuario, no usar `&&` ni `curl` de Linux: usar líneas separadas e `Invoke-RestMethod`.
+
+## Reglas importantes
+- **Prisma:** quedarse en 5.22, no actualizar a 8.
+- **Migraciones:** crearlas con `npx prisma migrate dev --create-only --name <nombre>` (o escribir el SQL a mano) y aplicarlas con `npx prisma migrate deploy`. Nunca correr `migrate dev` sin `--create-only`, porque puede ofrecer resetear la base de Neon. Con el backend corriendo, `prisma generate` falla con EPERM en Windows: pararlo antes.
+- **Tipos de Express 5:** `req.params.x` es `string | string[]`; usar el helper `strParam()` o `as string`.
+- **ts-node** necesita `"ts-node": { "files": true }` en `tsconfig.json` para cargar `src/types/express.d.ts`.
+- Antes de dar algo por terminado, correr `npx tsc --noEmit` en la raíz y en `frontend/`.
+- Código y nombres en español, como el existente. Cada cambio de schema con su migración.
+- Seeds: `npx prisma db seed` (`src/seed.ts`, con upsert).
 
 ## Estructura
-- `prisma/schema.prisma`: Tenant, Kiosco, Producto → Variante → Stock → MovimientoStock, Cliente, Venta → VentaItem / Pago, Usuario
-- `src/routes` → `src/controllers` → `src/services`
-- `frontend/src/pages/{kiosco,admin}`, `frontend/src/api/client.ts`, `frontend/src/store`
+- `prisma/schema.prisma`: Tenant, Kiosco, Usuario, Producto → Variante → Stock / MovimientoStock, Cliente, Venta → VentaItem / Pago
+- `src/routes` → `src/controllers` → `src/services`; `src/middleware` (auth, roles); `src/types`
+- `frontend/src/pages/{kiosco,admin}`, `frontend/src/api/client.ts`, `frontend/src/store`, `frontend/src/components`
 
-## Ingreso y movimientos de stock (dic 2026)
-- `MovimientoStock`: varianteId, tipo (ingreso|ajuste|venta|importacion), cantidad con signo, stockResultante (leído del update, nunca de lectura previa), motivo?, costoUnitario?, usuarioId?, createdAt.
-- **Ingreso** (`POST /stock/ingreso`, admin): batch con upsert de Stock, recalcula precio si cambia costo (IVA + margen del tenant), unifica items duplicados, todo en `$transaction`.
-- **Ajuste** (`POST /stock/ajuste`, admin): `updateMany WHERE cantidad >= |cantidad|` para negativos (igual que ventas). Motivo obligatorio. Nunca deja stock negativo.
-- **Historial** (`GET /stock/movimientos`, admin): paginado 50/página, filtros por varianteId, tipo, desde, hasta.
-- **Búsqueda de variantes** (`GET /stock/buscar?q=`, admin): busca por nombre de producto, sabor_tipo o codigoBarras exacto. Preparado para pistola escáner (input autoFocus + Enter en frontend).
-- **Ventas**: registran MovimientoStock tipo `venta` dentro de la misma `$transaction`.
-- **Importar Excel**: si variante ya existe, suma stock_inicial como movimiento `importacion` (antes salteaba).
-- **Frontend**: página `/admin/ingreso` (IngresoStock.tsx) + tabs Inventario/Historial en Stock.tsx con modal de ajuste por fila.
+## Login único y roles (hecho, dic 2026)
+- Una sola pantalla `/login`. Redirige según el rol: `superadmin` (dueño del software) → `/superadmin`; `admin` (dueño del local) → `/admin`; `empleado` → catálogo `/`.
+- El superadmin crea cada Tenant y su Usuario admin en una transacción. El admin gestiona sus empleados en `/admin/empleados`.
+- superadmin y admin: email + contraseña. Empleado: usuario + PIN (4 a 6 dígitos). El usuario del empleado es **único en todo el sistema**. Todo con bcrypt.
+- `POST /auth/login` recibe `identificador` y `password`. Rechaza usuarios inactivos, tenants inactivos y suscripciones vencidas. Límite de intentos: 5 por usuario y 20 por IP, bloqueo de 15 minutos, en memoria.
+- JWT con `usuarioId`, `tenantId` y `rol`. El middleware `auth` lo verifica en todas las rutas salvo el login y vuelve a chequear que el usuario siga activo. `requireRol(...)` restringe por rol. **El tenantId siempre sale del token**, nunca del body ni del query.
+- Frontend: axios manda el token y redirige a `/login` ante un 401 (salvo en `/auth/login`). `ProtectedRoute` usa roles. La pantalla de venta tiene `KioscoTopBar` con el nombre del empleado y el botón de cerrar sesión.
 
-## Diseño decidido: login único y roles (dic 2026)
-Reemplaza el esquema actual de tres logins (`/login`, `/login-kiosco`, `/superadmin/login`) y del PIN compartido del kiosco.
+## Venta segura (hecho, dic 2026)
+- `POST /sales` recibe solo `varianteId` y `cantidad`. Precios y total salen de la base (solo variantes activas del tenant). Cantidades enteras mayores a 0.
+- Todo en una `$transaction`: venta, items, pago, descuento de stock con `updateMany WHERE cantidad >= pedida`, movimiento `venta` y saldo de cuenta corriente (saldo negativo = deuda).
+- 409 con los precios actuales si el pago no coincide, y el carrito se actualiza. `VentaError` para los errores que ve el usuario. El resto es 500 genérico.
+- El kioscoId sale del tenant del token y la venta guarda el `usuarioId`. El ticket se arma con la respuesta del backend.
 
-- **Una sola pantalla de login** (`/login`) para todos. Después de entrar, se redirige según el rol:
-  - `superadmin` → panel superadmin (el dueño del software)
-  - `admin` → panel admin (el dueño del local)
-  - `empleado` → pantalla de venta del kiosco (catálogo, carrito, checkout)
-- **Jerarquía de alta:**
-  - El superadmin crea cada local (Tenant) y su usuario admin.
-  - El admin crea, edita, desactiva y resetea el PIN de sus empleados desde su panel (nueva pantalla "Empleados").
-- **Credenciales:**
-  - superadmin y admin: email + contraseña.
-  - empleado: nombre de usuario + PIN corto (4 a 6 dígitos), único dentro de su local. El login usa el mismo formulario: un campo "usuario o email" y un campo "contraseña o PIN".
-  - Contraseñas y PIN siempre hasheados con bcrypt.
-- **Modelo:** un modelo único `Usuario` (id, tenantId opcional (null solo para superadmin), nombre, email opcional único, usuario opcional, passwordHash, rol, activo, createdAt). Migrar los datos actuales: el email/password de cada Tenant pasa a un Usuario admin y cada Superadmin pasa a un Usuario superadmin. Después quitar `Tenant.email`, `Tenant.password`, `Tenant.pin_kiosco` y el modelo `Superadmin`.
-- **Ventas por empleado:** `Venta` suma `usuarioId`. Cada venta queda registrada a nombre de quien la hizo, y el admin puede filtrar ventas por empleado.
-- **JWT:** lleva `usuarioId`, `tenantId` y `rol`. Un middleware lo verifica en todas las rutas y otro restringe por rol. El `tenantId` siempre sale del token, nunca del body ni del query.
-- **Frontend:** un solo `Login.tsx`, `authStore` guarda usuario, rol y tenant del login, y `ProtectedRoute` usa los roles nuevos. Borrar `LoginKiosco.tsx` y `SuperadminLogin.tsx` y todos los `TENANT_ID` fijos.
+## Ingreso y movimientos de stock (hecho, dic 2026)
+- `MovimientoStock`: varianteId, tipo (ingreso|ajuste|venta|importacion), cantidad con signo, stockResultante (leído después del update, nunca de una lectura previa), motivo?, costoUnitario?, usuarioId?, createdAt.
+- **Ingreso** (`POST /stock/ingreso`, admin): en lote, con upsert de Stock, recalcula precio y precioCosto si cambia el costo (IVA + margen del tenant), unifica items duplicados, todo en `$transaction`.
+- **Ajuste** (`POST /stock/ajuste`, admin): update condicional para negativos y motivo obligatorio. Nunca deja stock negativo.
+- **Historial** (`GET /stock/movimientos`, admin): 50 por página, filtros por varianteId, tipo, desde y hasta.
+- **Búsqueda** (`GET /stock/buscar?q=`, admin): por nombre, sabor_tipo o codigoBarras exacto.
+- **Importar Excel**: columnas `nombre`, `categoria`, `sabor_tipo`, `precio` (costo), `codigo_barras`, `stock_inicial`. Si la variante existe, suma stock como movimiento `importacion`.
+- Frontend: `/admin/ingreso` (IngresoStock.tsx) y Stock.tsx con pestañas Inventario e Historial y modal de ajuste.
 
-## Problemas conocidos (prioridad)
-1. La API no verifica JWT en ninguna ruta. Falta middleware de auth con roles (superadmin, admin, empleado). Se resuelve junto con el login único de arriba.
-2. Las rutas confían en el `tenantId` del cliente; `/products` devuelve productos de todos los tenants. El tenant debe salir del token.
-3. Frontend tiene hardcodeados `TENANT_ID`, CBU y alias (Checkout, Clientes, Ventas, etc.).
-4. `JWT_SECRET` con default `scriptsolutions_secret` y `server.ts` no carga `dotenv`, así que nunca lee el `.env`. Además `cors()` está abierto y el PIN default es `1234`.
-5. ~~Venta: el precio viene del navegador~~ — resuelto: precios salen de la DB, stock protegido con `updateMany WHERE cantidad >= pedida`, todo en `$transaction`.
-6. ~~`updateConfig` recibe CBU/alias pero no los guarda~~ — ya funciona correctamente.
-
-## Funcionalidad faltante
-- Ingreso con pistola de código de barras: el campo buscar en IngresoStock ya tiene autoFocus y busca por codigoBarras exacto. Falta conectar un lector real y testear el flujo.
-- Editar/borrar productos, pagos de cuenta corriente, número de ticket correlativo, reportes, integración real con Mercado Pago.
-
-## Convenciones
-- Código y nombres en español, como el existente.
-- Cada cambio de schema con su migración de Prisma.
+## Pendiente (prioridad)
+1. **Lector de código de barras** (funciona como teclado + Enter):
+   - En Catálogo, capturar el escaneo aunque el buscador no tenga foco (ráfaga de teclas + Enter a nivel de ventana) y devolver el foco al buscador.
+   - En el admin, Productos: ver y editar el código de barras de cada variante, escaneándolo en el campo.
+   - Código de barras único dentro del tenant (validar en el backend).
+   - Avisar si no hay stock al escanear.
+   - En IngresoStock ya funciona la búsqueda por código con Enter: probarla con lector real.
+2. Filtrar ventas por empleado en el admin.
+3. Producción: cambiar las claves demo, definir `CORS_ORIGIN`, publicar el backend y pasar el límite de intentos a almacenamiento persistente si hay más de una instancia.
+4. Editar y borrar productos, pagos de cuenta corriente, número de ticket correlativo, reportes, Mercado Pago real, reemplazar `xlsx` 0.18.5 (vulnerable).
+5. A evaluar: versión instalable en PC sin internet (Electron o Tauri + SQLite).
