@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../../api/client";
 import { useCartStore } from "../../store/cartStore";
 import KioscoTopBar from "../../components/KioscoTopBar";
+import { beepOk, beepError } from "../../utils/beep";
 
 interface Variante {
   id: string;
@@ -57,6 +58,16 @@ export default function Catalogo() {
     for (const producto of productos) {
       for (const variante of producto.variantes) {
         if (variante.codigoBarras === codigo) {
+          const stockDisponible = variante.stock?.cantidad ?? 0;
+          const enCarrito = items.find((i) => i.varianteId === variante.id)?.cantidad ?? 0;
+          if (stockDisponible - enCarrito <= 0) {
+            setScanFeedback(`Sin stock: ${producto.nombre} ${variante.sabor_tipo}`);
+            beepError();
+            setTimeout(() => setScanFeedback(""), 2000);
+            setBusqueda("");
+            searchRef.current?.focus();
+            return;
+          }
           agregar({
             varianteId: variante.id,
             nombre: producto.nombre,
@@ -65,15 +76,57 @@ export default function Catalogo() {
             cantidad: 1,
           });
           setScanFeedback(`✓ ${producto.nombre} ${variante.sabor_tipo} agregado`);
+          beepOk();
           setTimeout(() => setScanFeedback(""), 2000);
           setBusqueda("");
+          searchRef.current?.focus();
           return;
         }
       }
     }
-    setScanFeedback("Producto no encontrado");
+    setScanFeedback("Código no encontrado");
+    beepError();
     setTimeout(() => setScanFeedback(""), 2000);
+    setBusqueda("");
+    searchRef.current?.focus();
   };
+
+  // Ref siempre actualizada para el listener de ventana (evita stale closure)
+  const buscarPorCodigoRef = useRef(buscarPorCodigo);
+  buscarPorCodigoRef.current = buscarPorCodigo;
+
+  // Detector de escaneo a nivel de ventana (captura cuando el input no tiene foco)
+  useEffect(() => {
+    let buffer = "";
+    let lastKeyTime = 0;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      // Si el buscador ya tiene foco, su propio onKeyDown se encarga
+      if (active === searchRef.current) return;
+      // Si otro input o textarea tiene foco, no interceptar
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return;
+
+      if (e.key === "Enter") {
+        if (buffer.length >= 6) {
+          buscarPorCodigoRef.current(buffer);
+          searchRef.current?.focus();
+        }
+        buffer = "";
+        return;
+      }
+
+      if (e.key.length !== 1) return; // ignorar Shift, Alt, F1, etc.
+
+      const now = Date.now();
+      if (buffer.length > 0 && now - lastKeyTime > 50) buffer = ""; // resetear si demasiado lento
+      lastKeyTime = now;
+      buffer += e.key;
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {

@@ -28,6 +28,9 @@ export default function Productos() {
   const [expandido, setExpandido] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
   const [nuevoPrecio, setNuevoPrecio] = useState("");
+  const [editandoCodigo, setEditandoCodigo] = useState<string | null>(null);
+  const [nuevoCodigoBarras, setNuevoCodigoBarras] = useState("");
+  const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
 
   const cargar = () => {
     api.get("/products")
@@ -46,6 +49,19 @@ export default function Productos() {
       cargar();
     } catch {
       alert("Error al actualizar precio");
+    }
+  };
+
+  const guardarCodigo = async (varianteId: string) => {
+    setErrorCodigo(null);
+    try {
+      await api.put(`/products/variante/${varianteId}`, { codigoBarras: nuevoCodigoBarras || null });
+      setEditandoCodigo(null);
+      setNuevoCodigoBarras("");
+      cargar();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: string } } };
+      setErrorCodigo(e?.response?.data?.error ?? "Error al guardar");
     }
   };
 
@@ -123,6 +139,7 @@ export default function Productos() {
                                 <th className="text-right py-1">Precio venta</th>
                                 <th className="text-right py-1">Stock</th>
                                 <th className="text-center py-1">Editar precio</th>
+                                <th className="text-center py-1">Código de barras</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -157,6 +174,38 @@ export default function Productos() {
                                       >
                                         Editar
                                       </button>
+                                    )}
+                                  </td>
+                                  <td className="py-2 text-center">
+                                    {editandoCodigo === v.id ? (
+                                      <div className="flex flex-col items-center gap-1">
+                                        <input
+                                          type="text"
+                                          value={nuevoCodigoBarras}
+                                          onChange={(e) => setNuevoCodigoBarras(e.target.value)}
+                                          onKeyDown={(e) => e.key === "Enter" && guardarCodigo(v.id)}
+                                          placeholder="Escanear o escribir"
+                                          className="border border-primary rounded px-2 py-1 w-36 text-center text-xs"
+                                          autoFocus
+                                        />
+                                        {errorCodigo && (
+                                          <span className="text-red-500 text-xs max-w-36 text-center">{errorCodigo}</span>
+                                        )}
+                                        <div className="flex gap-2">
+                                          <button onClick={() => guardarCodigo(v.id)} className="text-primary hover:underline text-xs">Guardar</button>
+                                          <button onClick={() => { setEditandoCodigo(null); setErrorCodigo(null); }} className="text-gray-400 hover:underline text-xs">Cancelar</button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="flex flex-col items-center gap-1">
+                                        <span className="text-gray-500 font-mono text-xs">{v.codigoBarras ?? "—"}</span>
+                                        <button
+                                          onClick={() => { setEditandoCodigo(v.id); setNuevoCodigoBarras(v.codigoBarras ?? ""); setErrorCodigo(null); }}
+                                          className="text-primary hover:underline text-xs"
+                                        >
+                                          Editar
+                                        </button>
+                                      </div>
                                     )}
                                   </td>
                                 </tr>

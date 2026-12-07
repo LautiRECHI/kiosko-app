@@ -15,13 +15,21 @@ export const parseExcel = (buffer: Buffer) => {
     if (!row["sabor_tipo"]) errors.push("sabor/tipo vacío");
     if (!row["precio"] && row["precio"] !== 0) errors.push("precio vacío");
 
+    const rawCodigo = row["codigo_barras"];
+    const codigoBarras: string | null =
+      rawCodigo != null && rawCodigo !== ''
+        ? typeof rawCodigo === 'number'
+          ? rawCodigo.toFixed(0)
+          : String(rawCodigo).trim()
+        : null;
+
     return {
       fila: index + 2,
       nombre: row["nombre"],
       categoria: row["categoria"],
       sabor_tipo: row["sabor_tipo"],
       precioCosto: parseFloat(row["precio"]) || 0,
-      codigoBarras: row["codigo_barras"] || null,
+      codigoBarras,
       stockInicial: parseInt(row["stock_inicial"]) || 0,
       errors,
     };
@@ -80,13 +88,21 @@ export const importProducts = async (
       continue;
     }
 
+    let codigoFinal = row.codigoBarras;
+    if (codigoFinal) {
+      const dup = await prisma.variante.findFirst({
+        where: { codigoBarras: codigoFinal, producto: { tenantId } },
+      });
+      if (dup) codigoFinal = null;
+    }
+
     const variante = await prisma.variante.create({
       data: {
         productoId: producto.id,
         sabor_tipo: row.sabor_tipo,
         precio: precioFinal,
         precioCosto: row.precioCosto,
-        codigoBarras: row.codigoBarras,
+        codigoBarras: codigoFinal,
       },
     });
 

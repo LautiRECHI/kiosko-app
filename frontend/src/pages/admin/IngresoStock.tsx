@@ -66,7 +66,24 @@ export default function IngresoStock() {
     setResultados([]);
     try {
       const res = await api.get(`/stock/buscar?q=${encodeURIComponent(busqueda.trim())}`);
-      setResultados(res.data);
+      const data: VarianteResultado[] = res.data;
+      if (data.length === 1) {
+        const v = data[0];
+        const idx = pendientes.findIndex((p) => p.varianteId === v.id);
+        if (idx >= 0) {
+          setPendientes((prev) => {
+            const c = [...prev];
+            c[idx] = { ...c[idx], cantidad: c[idx].cantidad + 1 };
+            return c;
+          });
+          setBusqueda("");
+          setTimeout(() => inputBusquedaRef.current?.focus(), 50);
+        } else {
+          seleccionar(v);
+        }
+      } else {
+        setResultados(data);
+      }
     } catch {
       setError("Error al buscar productos");
     } finally {
@@ -282,6 +299,7 @@ export default function IngresoStock() {
                       min="1"
                       value={cantidad}
                       onChange={(e) => setCantidad(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && agregar()}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-primary"
                     />
                   </div>

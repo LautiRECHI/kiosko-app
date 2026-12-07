@@ -14,7 +14,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
 export const updateVariante = async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const { precio } = req.body;
+    const { precio, codigoBarras } = req.body;
     const tenantId = req.usuario.tenantId!;
 
     const variante = await prisma.variante.findUnique({
@@ -26,7 +26,24 @@ export const updateVariante = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const updated = await prisma.variante.update({ where: { id }, data: { precio } });
+    if (codigoBarras) {
+      const dup = await prisma.variante.findFirst({
+        where: { codigoBarras, producto: { tenantId }, NOT: { id } },
+        include: { producto: { select: { nombre: true } } },
+      });
+      if (dup) {
+        res.status(409).json({
+          error: `El código ya está asignado a "${dup.producto.nombre} – ${dup.sabor_tipo}"`,
+        });
+        return;
+      }
+    }
+
+    const data: Record<string, unknown> = {};
+    if (precio !== undefined) data.precio = precio;
+    if (codigoBarras !== undefined) data.codigoBarras = codigoBarras || null;
+
+    const updated = await prisma.variante.update({ where: { id }, data });
     res.json(updated);
   } catch {
     res.status(500).json({ error: 'Error al actualizar variante' });
